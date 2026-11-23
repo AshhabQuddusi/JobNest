@@ -1,70 +1,92 @@
 {% extends "base.html" %}
-{% block title %}{{ job.title }} — TalentAI{% endblock %}
+{% from "jobs/_parts.html" import company_mark %}
+{% block title %}{{ job.title }} at {{ job.company }} | JobNest{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/public.js') }}" defer></script>{% endblock %}
 
 {% block content %}
-<div class="detail-layout">
-  <!-- Main -->
-  <div class="detail-main">
-    <a href="{{ url_for('jobs.list_jobs') }}" class="back-link">← Back to jobs</a>
-
-    <div class="detail-card">
-      <div class="detail-header">
+<article class="field-detail">
+  <header class="field-detail-hero">
+    <div class="shell">
+      <a class="field-breadcrumb" href="{{ url_for('jobs.list_jobs') }}">All openings</a>
+      <div class="field-detail-title">
+        {{ company_mark(job.company) }}
         <div>
+          <p class="field-kicker">{{ job.company }}</p>
           <h1>{{ job.title }}</h1>
-          <p class="job-company-lg">{{ job.company }}</p>
         </div>
-        <span class="badge badge-type">{{ job.job_type }}</span>
       </div>
+      <ul class="field-detail-meta" aria-label="Role details">
+        <li>{{ job.location }}</li>
+        {% if job.location != job.job_type %}<li>{{ job.job_type }}</li>{% endif %}
+        {% if job.salary_range %}<li>{{ job.salary_range }}</li>{% endif %}
+        <li>Posted <time datetime="{{ job.created_at.date().isoformat() }}">{{ job.created_at.strftime('%d %b %Y') }}</time></li>
+      </ul>
+    </div>
+  </header>
 
-      <div class="detail-meta">
-        <span>📍 {{ job.location }}</span>
-        {% if job.salary_range %}<span>💰 {{ job.salary_range }}</span>{% endif %}
-        <span>📅 Posted {{ job.created_at.strftime('%d %B %Y') }}</span>
-      </div>
-
+  <div class="shell field-detail-grid">
+    <div class="field-detail-main">
+      <nav class="field-detail-nav" aria-label="On this page">
+        <a href="#about-role">About</a>
+        <a href="#requirements">Requirements</a>
+        {% if job.skills_list() %}<a href="#skills">Skills</a>{% endif %}
+        {% if job.evidence_prompt %}<a href="#work-evidence">Work evidence</a>{% endif %}
+      </nav>
+      <section class="field-detail-section" id="about-role">
+        <h2>About the role</h2>
+        <p class="field-formatted">{{ job.description }}</p>
+      </section>
+      <section class="field-detail-section" id="requirements">
+        <h2>What you’ll bring</h2>
+        <p class="field-formatted">{{ job.requirements }}</p>
+      </section>
       {% if job.skills_list() %}
-        <div class="skill-tags" style="margin-bottom:1.5rem">
-          {% for skill in job.skills_list() %}
-            <span class="tag">{{ skill }}</span>
-          {% endfor %}
-        </div>
+      <section class="field-detail-section" id="skills">
+        <h2>Skills for this role</h2>
+        <ul class="field-tags">{% for skill in job.skills_list() %}<li>{{ skill }}</li>{% endfor %}</ul>
+      </section>
       {% endif %}
-
-      <h2 class="section-sub">About the Role</h2>
-      <div class="prose">{{ job.description }}</div>
-
-      <h2 class="section-sub">Requirements</h2>
-      <div class="prose">{{ job.requirements }}</div>
+      {% if job.evidence_prompt %}
+      <section class="field-detail-section" id="work-evidence">
+        <h2>Work evidence</h2>
+        <p class="field-formatted">{{ job.evidence_prompt }}</p>
+        <h3>What a strong response shows</h3>
+        <p class="field-formatted">{{ job.evidence_criteria }}</p>
+        <p>Apply with a short response of up to 1,200 characters. A résumé is optional.</p>
+      </section>
+      {% endif %}
     </div>
-  </div>
 
-  <!-- Sidebar -->
-  <aside class="detail-sidebar">
-    <div class="sidebar-card">
-      {% if current_user.is_authenticated and current_user.role == 'seeker' %}
-        {% if already_applied %}
-          <div class="applied-notice">✓ You've applied to this role</div>
+    <aside class="field-apply-card" aria-labelledby="application-heading">
+      <p class="field-kicker">Application</p>
+      {% if already_applied %}
+        <h2 id="application-heading">You’ve applied.</h2>
+        <p>Follow your application from your dashboard.</p>
+        <a href="{{ url_for('seeker.dashboard') }}" class="btn btn-primary">View my applications</a>
+      {% elif not job.is_active %}
+        <h2 id="application-heading">Applications closed.</h2>
+        <p>You can still browse other openings on JobNest.</p>
+        <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-primary">Explore openings</a>
+      {% elif current_user.is_authenticated and current_user.role == 'seeker' %}
+        <h2 id="application-heading">Interested?</h2>
+        {% if job.evidence_prompt %}
+          <p>Answer a short work question to apply. You can attach a résumé if you have one.</p>
         {% else %}
-          <a href="{{ url_for('seeker.apply', job_id=job.id) }}" class="btn btn-primary btn-full">Apply Now</a>
+          <p>Choose a résumé and add an optional cover letter to apply to {{ job.company }}.</p>
         {% endif %}
+        <a href="{{ url_for('seeker.apply', job_id=job.id) }}" class="btn btn-primary">Apply for this job</a>
       {% elif not current_user.is_authenticated %}
-        <p style="margin-bottom:1rem;color:var(--text-muted)">Sign in to apply</p>
-        <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-full">Log In to Apply</a>
+        <h2 id="application-heading">Interested?</h2>
+        <p>Sign in to apply and follow your application.</p>
+        <a href="{{ url_for('auth.login', next=url_for('seeker.apply', job_id=job.id)) }}" class="btn btn-primary">Sign in to apply</a>
+      {% else %}
+        <h2 id="application-heading">Open for applications.</h2>
+        <p>{{ 'Job seekers can apply with a short response. A résumé is optional.' if job.evidence_prompt else 'Job seekers can apply with a résumé and an optional cover letter.' }}</p>
       {% endif %}
-
-      <div style="margin-top:1.5rem">
-        <p class="sidebar-label">Company</p>
-        <p>{{ job.company }}</p>
-        <p class="sidebar-label" style="margin-top:1rem">Location</p>
-        <p>{{ job.location }}</p>
-        <p class="sidebar-label" style="margin-top:1rem">Job Type</p>
-        <p>{{ job.job_type }}</p>
-        {% if job.salary_range %}
-          <p class="sidebar-label" style="margin-top:1rem">Salary</p>
-          <p>{{ job.salary_range }}</p>
-        {% endif %}
-      </div>
-    </div>
-  </aside>
-</div>
+      <button class="field-copy" type="button" data-copy-link hidden>Copy job link</button>
+      <p class="field-sr" role="status" data-copy-status></p>
+    </aside>
+  </div>
+</article>
 {% endblock %}

@@ -1,66 +1,94 @@
 {% extends "base.html" %}
-{% block title %}JobNest — AI-Powered Job Portal{% endblock %}
+{% block title %}JobNest | Find your kind of work{% endblock %}
 
 {% block content %}
-<section class="hero">
-  <div class="hero-content">
-    <div class="hero-badge">AI-Powered Hiring</div>
-    <h1>Find Your <em>Perfect</em><br>Match — Faster</h1>
-    <p class="hero-sub">
-      JobNest uses machine learning to rank candidates by relevance,
-      so great talent meets great opportunities without the noise.
-    </p>
-    <div class="hero-actions">
-      <a href="{{ url_for('auth.register') }}?role=seeker" class="btn btn-primary btn-lg">Find a Job</a>
-      <a href="{{ url_for('auth.register') }}?role=recruiter" class="btn btn-outline btn-lg">Hire Talent</a>
+<section class="shell field-hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="field-label"><span></span> The career field guide</p>
+    <h1 id="hero-title">Find your kind<br> of <em>work.</em></h1>
+    <p class="hero-intro">Find a role that fits what you do best. Explore openings, put your skills forward, and follow every application from one place.</p>
+    <form class="hero-search" action="{{ url_for('jobs.list_jobs') }}" method="get" role="search" aria-label="Search jobs">
+      <label class="sr-only" for="hero-search">Job title or skill</label>
+      <span class="search-mark" aria-hidden="true"></span>
+      <input type="search" id="hero-search" name="q" placeholder="Job title or skill" maxlength="150">
+      <button class="btn btn-forest" type="submit">Search jobs</button>
+    </form>
+    <div class="hero-quick">
+      <span>Explore</span>
+      <a href="{{ url_for('jobs.list_jobs', job_type='Internship') }}">Internships</a>
+      <a href="{{ url_for('jobs.list_jobs', location='Remote') }}">Remote</a>
+      <a href="{{ url_for('jobs.list_jobs', job_type='Full-time') }}">Full-time</a>
+      <a href="{{ url_for('jobs.list_jobs', resume_optional=1) }}">Résumé optional</a>
     </div>
   </div>
-  <div class="hero-visual">
-    <div class="score-card">
-      <div class="score-header">AI Match Score</div>
-      <div class="score-list">
-        <div class="score-item"><span class="candidate">Priya S.</span><span class="bar"><span style="width:92%"></span></span><span class="pct">92%</span></div>
-        <div class="score-item"><span class="candidate">Rohan K.</span><span class="bar"><span style="width:78%"></span></span><span class="pct">78%</span></div>
-        <div class="score-item"><span class="candidate">Ayesha M.</span><span class="bar"><span style="width:65%"></span></span><span class="pct">65%</span></div>
-        <div class="score-item"><span class="candidate">Dev P.</span><span class="bar"><span style="width:51%"></span></span><span class="pct">51%</span></div>
+
+  <figure class="hero-visual">
+    <img src="{{ url_for('static', filename='img/field-notes.webp') }}" alt="Two colleagues discussing a project in a sunlit studio" width="1200" height="900" fetchpriority="high">
+    <a class="hero-note" href="{{ url_for('auth.register', role='recruiter') }}">
+      <span><small>Hiring?</small><strong>Find your next teammate.</strong></span>
+      <span class="note-icon" aria-hidden="true">+</span>
+    </a>
+  </figure>
+</section>
+
+<section class="shell openings" aria-labelledby="openings-title">
+  <div class="section-top">
+    <div>
+      <p class="field-label"><span></span> The job board</p>
+      <h2 id="openings-title">Fresh opportunities.</h2>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('jobs.list_jobs') }}">View all jobs</a>
+  </div>
+  {% if featured_jobs %}
+    <div class="opening-grid">
+      {% for job in featured_jobs %}
+        <article class="opening-card">
+          <p class="opening-company"><span aria-hidden="true">{{ job.company[:1]|upper }}</span>{{ job.company }}</p>
+          <h3><a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a></h3>
+          <p class="opening-meta">{{ job.location }} <span aria-hidden="true">·</span> {{ job.job_type }}</p>
+          {% if job.skills_list() %}
+            <ul class="opening-skills" aria-label="Skills">
+              {% for skill in job.skills_list()[:3] %}<li>{{ skill }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="opening-empty">There are no active listings yet. Recruiting? <a href="{{ url_for('auth.register', role='recruiter') }}">Post the first role.</a></p>
+  {% endif %}
+</section>
+
+<section class="field-guide" aria-labelledby="guide-title">
+  <div class="shell guide-inner">
+    <div class="guide-copy">
+      <p class="field-label"><span></span> How JobNest works</p>
+      <h2 id="guide-title">Make your<br>next move.</h2>
+      <div class="guide-switch" data-guide-switch>
+        <a href="#guide-seeker" id="guide-tab-seeker">I’m looking for work</a>
+        <a href="#guide-recruiter" id="guide-tab-recruiter">I’m hiring</a>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- Features -->
-<section class="features">
-  <h2 class="section-title">Why JobNest?</h2>
-  <div class="features-grid">
-    <div class="feature-card">
-      <div class="feature-icon">📄</div>
-      <h3>Smart Resume Parsing</h3>
-      <p>Automatically extracts skills and experience from uploaded PDFs so candidates don't fill forms forever.</p>
+    <div class="guide-panels">
+      <article id="guide-seeker" class="guide-panel">
+        <h3>For job seekers</h3>
+        <ol>
+          <li><strong>Find a role.</strong> Filter openings by the work, location, and skills you’re looking for.</li>
+          <li><strong>Put your experience forward.</strong> Upload a PDF résumé and choose which version to send.</li>
+          <li><strong>Follow your application.</strong> See updates as the hiring team reviews it.</li>
+        </ol>
+        <a class="btn btn-primary" href="{{ url_for('jobs.list_jobs') }}">Explore jobs</a>
+      </article>
+      <article id="guide-recruiter" class="guide-panel">
+        <h3>For recruiters</h3>
+        <ol>
+          <li><strong>Post a clear role.</strong> Give applicants the requirements and skills they need to know.</li>
+          <li><strong>Review the evidence.</strong> Compare matched skills and read the original résumé.</li>
+          <li><strong>Build your shortlist.</strong> Update each applicant’s status from your workspace.</li>
+        </ol>
+        <a class="btn btn-primary" href="{{ url_for('auth.register', role='recruiter') }}">Create recruiter account</a>
+      </article>
     </div>
-    <div class="feature-card">
-      <div class="feature-icon">🎯</div>
-      <h3>TF-IDF Ranking</h3>
-      <p>Every applicant is scored using cosine similarity against the job description. No more gut-feel shortlisting.</p>
-    </div>
-    <div class="feature-card">
-      <div class="feature-icon">⚡</div>
-      <h3>Instant Dashboard</h3>
-      <p>Recruiters see ranked candidates the moment they open applications. Seekers track every stage in real time.</p>
-    </div>
-    <div class="feature-card">
-      <div class="feature-icon">🔍</div>
-      <h3>Powerful Search</h3>
-      <p>Filter by title, location, or job type. Find the right opportunity — or the right person — in seconds.</p>
-    </div>
-  </div>
-</section>
-
-<!-- CTA -->
-<section class="cta-band">
-  <h2>Ready to get started?</h2>
-  <div class="cta-btns">
-    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Create Free Account</a>
-    <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-ghost btn-lg">Browse Jobs →</a>
   </div>
 </section>
 {% endblock %}

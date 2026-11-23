@@ -11,6 +11,9 @@ class Application(db.Model):
     resume_id = db.Column(db.Integer, db.ForeignKey('resumes.id', ondelete='SET NULL'), nullable=True)
 
     cover_letter = db.Column(db.Text, nullable=True)
+    evidence_response = db.Column(db.Text, nullable=True)
+    evidence_rating = db.Column(db.String(24), nullable=True)
+    evidence_rating_choices = ('limited', 'partial', 'clear')
 
     # Similarity score computed by ranking engine (0.0 – 1.0)
     similarity_score = db.Column(db.Float, default=0.0)

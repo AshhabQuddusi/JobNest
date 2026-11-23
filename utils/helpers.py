@@ -2,17 +2,22 @@
 General helper utilities.
 """
 
-import os
 import uuid
-from werkzeug.utils import secure_filename
-from config import Config
+from pathlib import Path
+
+from flask import current_app
+
+
+def fits_text_column(value: str) -> bool:
+    """Match the byte limit of a MySQL TEXT column."""
+    return len(value.encode('utf-8')) <= 65535
 
 
 def allowed_file(filename: str) -> bool:
     """Check that a filename has an allowed extension."""
     return (
         '.' in filename
-        and filename.rsplit('.', 1)[1].lower() in Config.ALLOWED_EXTENSIONS
+        and filename.rsplit('.', 1)[1].lower() in current_app.config['ALLOWED_EXTENSIONS']
     )
 
 
@@ -28,29 +33,22 @@ def save_uploaded_file(file_storage) -> str:
     if not allowed_file(file_storage.filename):
         raise ValueError("Only PDF files are accepted.")
 
-    original_name = secure_filename(file_storage.filename)
-    # Prefix with UUID to avoid name collisions
-    unique_name = f"{uuid.uuid4().hex}_{original_name}"
-
-    os.makedirs(Config.UPLOAD_FOLDER, exist_ok=True)
-    save_path = os.path.join(Config.UPLOAD_FOLDER, unique_name)
-    file_storage.save(save_path)
+    unique_name = f"{uuid.uuid4().hex}.pdf"
+    file_storage.save(get_upload_path(unique_name))
 
     return unique_name
 
 
 def delete_file_if_exists(filename: str) -> None:
-    """Remove a file from the upload folder silently."""
+    """Remove a private upload when present."""
     if not filename:
         return
-    path = os.path.join(Config.UPLOAD_FOLDER, filename)
     try:
-        if os.path.isfile(path):
-            os.remove(path)
+        get_upload_path(filename).unlink(missing_ok=True)
     except OSError:
-        pass
+        current_app.logger.warning('Could not delete a stored résumé.', exc_info=True)
 
 
-def get_upload_path(filename: str) -> str:
+def get_upload_path(filename: str) -> Path:
     """Return the absolute path for a stored upload filename."""
-    return os.path.join(Config.UPLOAD_FOLDER, filename)
+    return Path(current_app.config['UPLOAD_FOLDER']) / filename

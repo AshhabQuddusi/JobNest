@@ -1,85 +1,110 @@
-{% extends "base.html" %}
-{% block title %}{{ 'Edit Job' if job else 'Post a Job' }} — JobNest{% endblock %}
-
+{% extends "workspace_base.html" %}
+{% set editing = job is defined and job %}
+{% block title %}{{ 'Edit posting' if editing else 'Post a job' }} · JobNest{% endblock %}
 {% block content %}
-<div class="form-page">
-  <div class="form-card">
-    <h1>{{ 'Edit Job' if job else 'Post a New Job' }}</h1>
-
-    <form method="POST"
-          action="{{ url_for('recruiter.edit_job', job_id=job.id) if job else url_for('recruiter.post_job') }}"
-          class="job-form">
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Job Title *</label>
-          <input type="text" name="title" required placeholder="e.g. Senior Python Developer"
-                 value="{{ job.title if job else '' }}" />
-        </div>
-        <div class="form-group">
-          <label>Company *</label>
-          <input type="text" name="company" required placeholder="Your company name"
-                 value="{{ job.company if job else company }}" />
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Location *</label>
-          <input type="text" name="location" required placeholder="e.g. Bangalore / Remote"
-                 value="{{ job.location if job else '' }}" />
-        </div>
-        <div class="form-group">
-          <label>Job Type</label>
-          <select name="job_type">
-            {% for t in ['Full-time','Part-time','Contract','Internship','Remote'] %}
-              <option value="{{ t }}" {{ 'selected' if (job and job.job_type == t) or (not job and t == 'Full-time') }}>{{ t }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Salary Range</label>
-        <input type="text" name="salary_range" placeholder="e.g. ₹8–12 LPA"
-               value="{{ job.salary_range if job else '' }}" />
-      </div>
-
-      <div class="form-group">
-        <label>Required Skills <small>(comma-separated)</small></label>
-        <input type="text" name="skills_required"
-               placeholder="Python, Machine Learning, SQL, Django"
-               value="{{ job.skills_required if job else '' }}" />
-      </div>
-
-      <div class="form-group">
-        <label>Job Description *</label>
-        <textarea name="description" required rows="6"
-                  placeholder="Describe the role, team, and responsibilities…">{{ job.description if job else '' }}</textarea>
-      </div>
-
-      <div class="form-group">
-        <label>Requirements *</label>
-        <textarea name="requirements" required rows="5"
-                  placeholder="List qualifications, experience, must-haves…">{{ job.requirements if job else '' }}</textarea>
-      </div>
-
-      {% if job %}
-        <div class="form-group checkbox-row">
-          <label class="checkbox-label">
-            <input type="checkbox" name="is_active" {{ 'checked' if job.is_active }} />
-            Job is actively accepting applications
+<div class="workspace">
+  <nav class="workspace-crumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('recruiter.dashboard') }}">Hiring desk</a><span aria-hidden="true">/</span><span aria-current="page">{{ 'Edit posting' if editing else 'Post a job' }}</span>
+  </nav>
+  <header class="workspace-editor-heading">
+    <p class="workspace-kicker">Recruiter workspace</p>
+    <h1>{{ 'Refine the posting.' if editing else 'Write your opening.' }}</h1>
+    <p>Tell candidates what they’ll do and what they’ll need to know.</p>
+  </header>
+  <div class="workspace-editor">
+    <form class="workspace-form" method="post" data-job-draft action="{{ url_for('recruiter.edit_job', job_id=job.id) if editing else url_for('recruiter.post_job') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <fieldset class="workspace-fieldset">
+        <legend>Role details</legend>
+        <div class="workspace-fields">
+          <label>Job title
+            <input name="title" value="{{ request.form.get('title', job.title if editing else '') }}" placeholder="Backend Developer" maxlength="200" required>
+          </label>
+          <label>Company
+            <input name="company" value="{{ request.form.get('company', job.company if editing else company|default('')) }}" placeholder="Company name" maxlength="150" required>
+          </label>
+          <label>Location
+            <input name="location" value="{{ request.form.get('location', job.location if editing else '') }}" placeholder="Bengaluru" maxlength="150" required>
+          </label>
+          <label>Job type
+            {% set selected_type = request.form.get('job_type', job.job_type if editing else 'Full-time') %}
+            <select name="job_type">
+              {% for type in ('Full-time', 'Part-time', 'Contract', 'Internship', 'Remote') %}
+                <option value="{{ type }}"{% if type == selected_type %} selected{% endif %}>{{ type }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Salary range <span>Optional</span>
+            <input name="salary_range" value="{{ request.form.get('salary_range', job.salary_range or '' if editing else '') }}" placeholder="₹8–12 LPA" maxlength="100">
           </label>
         </div>
-      {% endif %}
-
-      <div class="form-actions">
-        <a href="{{ url_for('recruiter.dashboard') }}" class="btn btn-ghost">Cancel</a>
-        <button type="submit" class="btn btn-primary">
-          {{ 'Save Changes' if job else 'Post Job' }}
-        </button>
+      </fieldset>
+      <fieldset class="workspace-fieldset">
+        <legend>Responsibilities &amp; skills</legend>
+        <div class="workspace-fields workspace-fields--single">
+          <label>About the role
+            <textarea name="description" rows="5" placeholder="Describe the work and the team." required>{{ request.form.get('description', job.description if editing else '') }}</textarea>
+          </label>
+          <label>Requirements
+            <textarea name="requirements" rows="4" placeholder="List the experience and qualifications candidates need." required>{{ request.form.get('requirements', job.requirements if editing else '') }}</textarea>
+          </label>
+          <label>Required skills <span>Optional · separate with commas</span>
+            <input name="skills_required" value="{{ request.form.get('skills_required', job.skills_required or '' if editing else '') }}" placeholder="Python, Flask, SQL">
+          </label>
+          {% if editing %}
+            <label class="workspace-check">
+              <input type="checkbox" name="is_active"{% if 'is_active' in request.form or request.method == 'GET' and job.is_active %} checked{% endif %}>
+              <span>Accept applications</span>
+            </label>
+          {% endif %}
+        </div>
+      </fieldset>
+      <fieldset class="workspace-fieldset">
+        <legend>Work evidence{% if not evidence_locked %} <span>Optional</span>{% endif %}</legend>
+        {% if evidence_locked %}
+          <p class="workspace-field-help">This section is locked because the role has received an application.</p>
+          {% if job.evidence_prompt %}
+            <div class="workspace-answer">
+              <p>{{ job.evidence_prompt }}</p>
+              <p><strong>What a strong response shows</strong><br>{{ job.evidence_criteria }}</p>
+            </div>
+          {% endif %}
+        {% else %}
+          <p class="workspace-field-help" id="evidence-setup-help">Add one role-specific question and the criteria you’ll use for every response. Ask about past work or use a short fictional scenario. A résumé becomes optional when both fields are filled. The question and criteria lock after the first application.</p>
+          <div class="workspace-fields workspace-fields--single">
+            <label>Question for all applicants
+              <textarea name="evidence_prompt" rows="3" maxlength="500" aria-describedby="evidence-setup-help" placeholder="Describe how you would investigate a Flask API that sometimes returns duplicate results.">{{ request.form.get('evidence_prompt', job.evidence_prompt or '' if editing else '') }}</textarea>
+            </label>
+            <label>What a strong response shows
+              <textarea name="evidence_criteria" rows="3" maxlength="350" placeholder="Reproduces the issue, isolates a likely cause, and describes a regression test.">{{ request.form.get('evidence_criteria', job.evidence_criteria or '' if editing else '') }}</textarea>
+            </label>
+          </div>
+        {% endif %}
+      </fieldset>
+      <div class="workspace-form-actions">
+        <a class="btn btn-outline" href="{{ url_for('recruiter.dashboard') }}">Cancel</a>
+        <button class="btn btn-primary" type="submit">{{ 'Save changes' if editing else 'Publish posting' }}</button>
       </div>
     </form>
+    <aside class="workspace-aside">
+      <article class="workspace-note workspace-preview" data-job-preview hidden>
+        <p class="workspace-kicker">Live preview</p>
+        <p class="workspace-pill workspace-pill--open" data-preview="job_type">Full-time</p>
+        <h2 data-preview="title">Your job title</h2>
+        <p><span data-preview="company">Company</span> · <span data-preview="location">Location</span></p>
+        <p data-preview="salary_range" hidden></p>
+        <div class="workspace-preview-copy">
+          <p data-preview="description">Your description will appear here.</p>
+          <p data-preview="requirements" hidden></p>
+        </div>
+        <div class="workspace-tags" data-preview-skills></div>
+        <div class="workspace-preview-copy workspace-evidence-preview" data-evidence-preview hidden>
+          <h3>Work evidence</h3>
+          <p data-preview="evidence_prompt">{{ job.evidence_prompt or '' if evidence_locked else '' }}</p>
+          <p data-preview="evidence_criteria">{{ job.evidence_criteria or '' if evidence_locked else '' }}</p>
+        </div>
+      </article>
+    </aside>
   </div>
 </div>
 {% endblock %}

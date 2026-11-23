@@ -1,38 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Login — JobNest{% endblock %}
+{% block title %}Sign in | JobNest{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/public.js') }}" defer></script>{% endblock %}
 
 {% block content %}
-<div class="auth-page">
-  <div class="auth-card">
-    <div class="auth-header">
-      <h1>Welcome back</h1>
-      <p>Sign in to your JobNest account</p>
+<div class="shell field-auth">
+  <div class="field-auth-side">
+    <div class="field-auth-note">
+      <p class="field-kicker">JobNest</p>
+      <p>Good work<br>starts here.</p>
     </div>
-
-    <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form" novalidate>
-      <div class="form-group">
-        <label for="email">Email address</label>
-        <input type="email" id="email" name="email" required placeholder="you@example.com"
-               value="{{ request.form.get('email', '') }}" />
-      </div>
-
-      <div class="form-group">
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" required placeholder="••••••••" />
-      </div>
-
-      <div class="form-row-inline">
-        <label class="checkbox-label">
-          <input type="checkbox" name="remember" /> Remember me
-        </label>
-      </div>
-
-      <button type="submit" class="btn btn-primary btn-full">Sign In</button>
-    </form>
-
-    <p class="auth-footer">
-      Don't have an account? <a href="{{ url_for('auth.register') }}">Register here</a>
-    </p>
   </div>
+
+  <section class="field-auth-main" aria-labelledby="sign-in-heading">
+    <p class="field-kicker">Your account</p>
+    <h1 id="sign-in-heading">Welcome back.</h1>
+    <form class="field-auth-form" method="post" action="{{ url_for('auth.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.form.get('next') or request.args.get('next', '') }}">
+      <label class="field-input">Email address
+        <input type="email" name="email" required autocomplete="email" value="{{ request.form.get('email', '') }}" placeholder="you@example.com">
+      </label>
+      <div class="field-input">
+        <label for="sign-in-password">Password</label>
+        <div class="field-password">
+          <input id="sign-in-password" type="password" name="password" required autocomplete="current-password">
+          <button type="button" data-password-toggle aria-controls="sign-in-password" aria-label="Show password" hidden>Show</button>
+        </div>
+      </div>
+      <label class="field-check">
+        <input type="checkbox" name="remember" {% if request.form.get('remember') %}checked{% endif %}> Keep me signed in
+      </label>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+    </form>
+    <p class="field-auth-footer">New to JobNest? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+  </section>
 </div>
 {% endblock %}

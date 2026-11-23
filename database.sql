@@ -1,7 +1,7 @@
 -- ============================================================
---  TalentAI — Database Schema
+--  JobNest — Database Schema
 --  Run this script ONCE to create the database and tables.
---  After that, SQLAlchemy (db.create_all) manages the schema.
+--  Run Flask's init-db command to upgrade an existing schema.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS job_portal
@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   requirements    TEXT            NOT NULL,
   salary_range    VARCHAR(100)    DEFAULT NULL,
   skills_required TEXT            DEFAULT NULL,
+  evidence_prompt TEXT            DEFAULT NULL,
+  evidence_criteria TEXT          DEFAULT NULL,
+  evidence_locked BOOLEAN         NOT NULL DEFAULT FALSE,
   recruiter_id    INT UNSIGNED    NOT NULL,
   is_active       TINYINT(1)      NOT NULL DEFAULT 1,
   created_at      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -66,6 +69,8 @@ CREATE TABLE IF NOT EXISTS applications (
   user_id          INT UNSIGNED    NOT NULL,
   resume_id        INT UNSIGNED    DEFAULT NULL,
   cover_letter     TEXT            DEFAULT NULL,
+  evidence_response TEXT           DEFAULT NULL,
+  evidence_rating  VARCHAR(24)     DEFAULT NULL,
   similarity_score FLOAT           NOT NULL DEFAULT 0.0,
   status           ENUM('pending','reviewed','shortlisted','rejected') NOT NULL DEFAULT 'pending',
   applied_at       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,

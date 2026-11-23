@@ -1,88 +1,63 @@
 {% extends "base.html" %}
-{% block title %}Register — JobNest{% endblock %}
+{% block title %}Create an account | JobNest{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/public.js') }}" defer></script>{% endblock %}
 
 {% block content %}
-<div class="auth-page">
-  <div class="auth-card auth-card-wide">
-    <div class="auth-header">
-      <h1>Create account</h1>
-      <p>Join JobNest as a job seeker or recruiter</p>
+{% set role = request.form.get('role', request.args.get('role', 'seeker')) %}
+<div class="shell field-auth field-auth-register">
+  <div class="field-auth-side">
+    <div class="field-auth-note">
+      <p class="field-kicker">JobNest</p>
+      <p>Good work<br>starts here.</p>
     </div>
-
-    <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form" novalidate>
-
-      <!-- Role selector -->
-      <div class="role-selector">
-        <label class="role-option">
-          <input type="radio" name="role" value="seeker"
-            {% if request.form.get('role','seeker') == 'seeker' %}checked{% endif %} />
-          <div class="role-box">
-            <span class="role-icon">👤</span>
-            <span class="role-label">Job Seeker</span>
-            <span class="role-desc">Find your next role</span>
-          </div>
-        </label>
-        <label class="role-option">
-          <input type="radio" name="role" value="recruiter"
-            {% if request.form.get('role') == 'recruiter' %}checked{% endif %} />
-          <div class="role-box">
-            <span class="role-icon">🏢</span>
-            <span class="role-label">Recruiter</span>
-            <span class="role-desc">Hire top talent</span>
-          </div>
-        </label>
-      </div>
-
-      <div class="form-group">
-        <label for="full_name">Full Name</label>
-        <input type="text" id="full_name" name="full_name" required placeholder="Jane Doe"
-               value="{{ request.form.get('full_name','') }}" />
-      </div>
-
-      <div class="form-group">
-        <label for="email">Email address</label>
-        <input type="email" id="email" name="email" required placeholder="you@example.com"
-               value="{{ request.form.get('email','') }}" />
-      </div>
-
-      <!-- Company name shown only for recruiter (JS toggle) -->
-      <div class="form-group" id="company-field" style="display:none">
-        <label for="company_name">Company Name</label>
-        <input type="text" id="company_name" name="company_name" placeholder="Acme Corp"
-               value="{{ request.form.get('company_name','') }}" />
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label for="password">Password</label>
-          <input type="password" id="password" name="password" required placeholder="Min 6 chars" />
-        </div>
-        <div class="form-group">
-          <label for="confirm_password">Confirm Password</label>
-          <input type="password" id="confirm_password" name="confirm_password" required placeholder="Repeat password" />
-        </div>
-      </div>
-
-      <button type="submit" class="btn btn-primary btn-full">Create Account</button>
-    </form>
-
-    <p class="auth-footer">
-      Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a>
-    </p>
   </div>
+
+  <section class="field-auth-main" aria-labelledby="register-heading">
+    <p class="field-kicker">Join JobNest</p>
+    <h1 id="register-heading">Create an account.</h1>
+    <form class="field-auth-form" method="post" action="{{ url_for('auth.register') }}" data-role-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <fieldset class="field-role-selector">
+        <legend>I’m here to</legend>
+        <div class="field-role-options">
+          <label>
+            <input type="radio" name="role" value="seeker" {% if role != 'recruiter' %}checked{% endif %}>
+            <span>Find a job</span>
+          </label>
+          <label>
+            <input type="radio" name="role" value="recruiter" {% if role == 'recruiter' %}checked{% endif %}>
+            <span>Hire talent</span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="field-auth-row">
+        <label class="field-input">Full name
+          <input type="text" name="full_name" required maxlength="120" autocomplete="name" value="{{ request.form.get('full_name', '') }}">
+        </label>
+        <label class="field-input">Email address
+          <input type="email" name="email" required maxlength="150" autocomplete="email" value="{{ request.form.get('email', '') }}">
+        </label>
+      </div>
+      <label class="field-input" data-company-field>Company name
+        <input type="text" name="company_name" maxlength="150" autocomplete="organization" value="{{ request.form.get('company_name', '') }}">
+      </label>
+      <div class="field-auth-row">
+        <div class="field-input">
+          <label for="new-password">Password</label>
+          <div class="field-password">
+            <input id="new-password" type="password" name="password" required minlength="6" autocomplete="new-password" aria-describedby="password-hint">
+            <button type="button" data-password-toggle aria-controls="new-password" aria-label="Show password" hidden>Show</button>
+          </div>
+          <small id="password-hint">At least 6 characters.</small>
+        </div>
+        <label class="field-input">Confirm password
+          <input type="password" name="confirm_password" required autocomplete="new-password">
+        </label>
+      </div>
+      <button class="btn btn-primary" type="submit">Create account</button>
+    </form>
+    <p class="field-auth-footer">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+  </section>
 </div>
-
-<script>
-  // Toggle company field based on role selection
-  const radios = document.querySelectorAll('input[name="role"]');
-  const field  = document.getElementById('company-field');
-
-  function toggleCompany() {
-    const selected = document.querySelector('input[name="role"]:checked');
-    field.style.display = selected && selected.value === 'recruiter' ? 'block' : 'none';
-  }
-
-  radios.forEach(r => r.addEventListener('change', toggleCompany));
-  toggleCompany(); // run once on page load
-</script>
 {% endblock %}

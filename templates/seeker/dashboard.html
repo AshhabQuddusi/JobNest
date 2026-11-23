@@ -1,125 +1,115 @@
-{% extends "base.html" %}
-{% block title %}My Dashboard — JobNest{% endblock %}
-
+{% extends "workspace_base.html" %}
+{% block title %}Career log · JobNest{% endblock %}
 {% block content %}
-<div class="dashboard-header">
-  <div>
-    <h1>Hello, {{ current_user.full_name }} 👋</h1>
-    <p>Job Seeker Dashboard</p>
-  </div>
-  <div style="display:flex;gap:0.75rem">
-    <a href="{{ url_for('seeker.upload_resume') }}" class="btn btn-outline">Upload Resume</a>
-    <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-primary">Browse Jobs</a>
-  </div>
-</div>
+<div class="workspace">
+  <header class="workspace-mast workspace-mast--split">
+    <div>
+      <p class="workspace-kicker">Candidate workspace</p>
+      <h1>Your career log<span>.</span></h1>
+      <p>Welcome, {{ current_user.full_name }}. Track the roles you’ve applied for and keep your résumés ready.</p>
+      <a class="btn btn-primary workspace-accent" href="{{ url_for('jobs.list_jobs') }}">Explore open roles</a>
+    </div>
+    <dl class="workspace-metrics">
+      <div><dt>Applications</dt><dd>{{ applications|length }}</dd></div>
+      <div><dt>Shortlisted</dt><dd>{{ applications|selectattr('status', 'eq', 'shortlisted')|list|length }}</dd></div>
+      <div><dt>Résumés</dt><dd>{{ resumes|length }}</dd></div>
+    </dl>
+  </header>
 
-<!-- Stats -->
-<div class="stats-row">
-  <div class="stat-card">
-    <div class="stat-value">{{ applications|length }}</div>
-    <div class="stat-label">Applications</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-value">{{ applications|selectattr('status','eq','shortlisted')|list|length }}</div>
-    <div class="stat-label">Shortlisted</div>
-  </div>
-  <div class="stat-card">
-    <div class="stat-value">{{ resumes|length }}</div>
-    <div class="stat-label">Resumes</div>
-  </div>
-</div>
-
-<!-- Resumes section -->
-<div class="section-card">
-  <div class="section-row-header">
-    <h2>My Resumes</h2>
-    <a href="{{ url_for('seeker.upload_resume') }}" class="btn btn-sm btn-outline">+ Upload</a>
-  </div>
-
-  {% if resumes %}
-    <div class="resume-list">
-      {% for resume in resumes %}
-        <div class="resume-item">
-          <div class="resume-info">
-            <span class="resume-icon">📄</span>
-            <div>
-              <p class="resume-name">{{ resume.original_name }}</p>
-              <p class="resume-date">Uploaded {{ resume.uploaded_at.strftime('%d %b %Y') }}</p>
-              {% if resume.skills_list() %}
-                <div class="skill-tags" style="margin-top:4px">
-                  {% for skill in resume.skills_list()[:8] %}
-                    <span class="tag tag-sm">{{ skill }}</span>
-                  {% endfor %}
-                  {% if resume.skills_list()|length > 8 %}
-                    <span class="tag tag-sm">+{{ resume.skills_list()|length - 8 }} more</span>
-                  {% endif %}
-                </div>
-              {% endif %}
-            </div>
-          </div>
-          <form method="POST" action="{{ url_for('seeker.delete_resume', resume_id=resume.id) }}"
-                onsubmit="return confirm('Delete this resume?')">
-            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
-          </form>
+  <div class="workspace-halves workspace-area">
+    <section data-workspace-filter>
+      <div class="workspace-section-heading">
+        <div>
+          <p class="workspace-kicker">Your job search</p>
+          <h2>Applications</h2>
         </div>
-      {% endfor %}
-    </div>
-  {% else %}
-    <div class="empty-state-inline">
-      <p>No resumes uploaded yet. <a href="{{ url_for('seeker.upload_resume') }}">Upload one now</a> to start applying.</p>
-    </div>
-  {% endif %}
-</div>
-
-<!-- Applications section -->
-<div class="section-card" style="margin-top:2rem">
-  <h2>My Applications</h2>
-
-  {% if applications %}
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Job Title</th>
-          <th>Company</th>
-          <th>Location</th>
-          <th>AI Score</th>
-          <th>Status</th>
-          <th>Applied</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for app in applications %}
-          <tr>
-            <td><a href="{{ url_for('jobs.job_detail', job_id=app.job_id) }}">{{ app.job.title }}</a></td>
-            <td>{{ app.job.company }}</td>
-            <td>{{ app.job.location }}</td>
-            <td>
-              {% if app.similarity_score > 0 %}
-                <span class="score-badge
-                  {{ 'score-high' if app.similarity_score >= 0.6 else ('score-mid' if app.similarity_score >= 0.3 else 'score-low') }}">
-                  {{ '%.1f'|format(app.similarity_score * 100) }}%
-                </span>
-              {% else %}
-                <span class="text-muted">Pending</span>
-              {% endif %}
-            </td>
-            <td><span class="badge badge-status-{{ app.status }}">{{ app.status.capitalize() }}</span></td>
-            <td>{{ app.applied_at.strftime('%d %b %Y') }}</td>
-            <td>
-              <form method="POST" action="{{ url_for('seeker.withdraw', app_id=app.id) }}"
-                    onsubmit="return confirm('Withdraw this application?')">
-                <button type="submit" class="btn btn-sm btn-ghost">Withdraw</button>
-              </form>
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  {% else %}
-    <div class="empty-state-inline">
-      <p>You haven't applied to any jobs yet. <a href="{{ url_for('jobs.list_jobs') }}">Explore openings →</a></p>
-    </div>
-  {% endif %}
+        {% if applications %}<p class="workspace-results" data-results role="status">{{ applications|length }} {{ 'application' if applications|length == 1 else 'applications' }}</p>{% endif %}
+      </div>
+      {% if applications %}
+        <div class="workspace-controls" data-filter-controls hidden>
+          <div class="workspace-filters" role="group" aria-label="Filter by application status">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="pending" aria-pressed="false">Pending</button>
+            <button type="button" data-filter="reviewed" aria-pressed="false">Reviewed</button>
+            <button type="button" data-filter="shortlisted" aria-pressed="false">Shortlisted</button>
+            <button type="button" data-filter="rejected" aria-pressed="false">Rejected</button>
+          </div>
+        </div>
+        <div class="workspace-stack" data-filter-list data-singular="application" data-plural="applications">
+          {% for app in applications %}
+            {% set score = score_map.get(app.id) if score_map is defined else app.similarity_score %}
+            <article class="workspace-entry" data-filter-item data-status="{{ app.status }}">
+              <div class="workspace-entry-header">
+                <div class="workspace-row-copy">
+                  <h3><a href="{{ url_for('jobs.job_detail', job_id=app.job_id) }}">{{ app.job.title }}</a></h3>
+                  <p>{{ app.job.company }} · {{ app.job.location }}</p>
+                </div>
+                <span class="workspace-pill workspace-pill--{{ app.status }}">{{ app.status|capitalize }}</span>
+              </div>
+              <div class="workspace-entry-footer">
+                <span>Applied {{ app.applied_at.strftime('%d %b %Y') }}</span>
+                {% if app.evidence_response %}
+                  <span>Work evidence submitted</span>
+                {% else %}
+                  <span>{{ '%.1f%% text similarity'|format(score * 100) if score is not none else 'Unscored' }}</span>
+                {% endif %}
+                <form method="post" action="{{ url_for('seeker.withdraw', app_id=app.id) }}" data-workspace-confirm="Withdraw this application?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="workspace-text-button workspace-danger" type="submit">Withdraw<span class="workspace-sr"> application for {{ app.job.title }}</span></button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+        <p class="workspace-empty" data-filter-empty hidden>No applications match this status.</p>
+      {% else %}
+        <div class="workspace-empty">
+          <h3>Your search starts here.</h3>
+          <p>Apply to an open role and check back here for updates.</p>
+          <a class="btn btn-outline" href="{{ url_for('jobs.list_jobs') }}">Browse jobs</a>
+        </div>
+      {% endif %}
+    </section>
+    <section class="workspace-library">
+      <div class="workspace-section-heading">
+        <div>
+          <p class="workspace-kicker">Your documents</p>
+          <h2>Résumés</h2>
+        </div>
+        <a class="btn btn-outline" href="{{ url_for('seeker.upload_resume') }}">Upload</a>
+      </div>
+      {% if resumes %}
+        <div class="workspace-stack">
+          {% for resume in resumes %}
+            <article class="workspace-entry workspace-document">
+              <span class="workspace-monogram" aria-hidden="true">PDF</span>
+              <div class="workspace-row-copy">
+                <h3>{{ resume.original_name }}</h3>
+                <p>Added {{ resume.uploaded_at.strftime('%d %b %Y') }}</p>
+                {% set skills = resume.skills_list() %}
+                {% if skills %}
+                  <details>
+                    <summary>{{ skills|length }} {{ 'skill' if skills|length == 1 else 'skills' }} found</summary>
+                    <div class="workspace-tags">
+                      {% for skill in skills %}<span>{{ skill }}</span>{% endfor %}
+                    </div>
+                  </details>
+                {% endif %}
+                <form method="post" action="{{ url_for('seeker.delete_resume', resume_id=resume.id) }}" data-workspace-confirm="Delete this résumé? It will also be removed from any applications that use it.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="workspace-text-button workspace-danger" type="submit">Delete<span class="workspace-sr"> {{ resume.original_name }}</span></button>
+                </form>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="workspace-empty">
+          <h3>Keep a résumé handy.</h3>
+          <p>Upload a text-based PDF so it’s ready when you find a role.</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
 </div>
 {% endblock %}

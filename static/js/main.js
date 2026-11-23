@@ -1,54 +1,67 @@
-/**
- * JobNest — Main JavaScript
- * Handles progressive enhancement, flash dismissal, and minor UX polish.
- */
+const menu = document.querySelector('.menu-toggle');
+const siteNav = document.querySelector('#site-nav');
+const narrowScreen = matchMedia('(max-width: 660px)');
 
-document.addEventListener('DOMContentLoaded', () => {
+function syncMenu() {
+  menu.hidden = !narrowScreen.matches;
+  siteNav.hidden = narrowScreen.matches;
+  menu.setAttribute('aria-expanded', 'false');
+}
 
-  // ── Auto-dismiss flash messages after 5 seconds ──────────────────────
-  document.querySelectorAll('.flash').forEach(flash => {
-    setTimeout(() => {
-      flash.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-      flash.style.opacity = '0';
-      flash.style.transform = 'translateY(-8px)';
-      setTimeout(() => flash.remove(), 400);
-    }, 5000);
-  });
+syncMenu();
+narrowScreen.addEventListener('change', syncMenu);
+menu.addEventListener('click', () => {
+  siteNav.hidden = !siteNav.hidden;
+  menu.setAttribute('aria-expanded', String(!siteNav.hidden));
+});
 
-  // ── Animate score bars on page load ──────────────────────────────────
-  // The .bar > span widths are already set inline; CSS transition handles animation.
-  // We just trigger a re-paint by reading offsetWidth.
-  document.querySelectorAll('.bar span').forEach(bar => {
-    const w = bar.style.width;
-    bar.style.width = '0';
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => { bar.style.width = w; });
-    });
-  });
+document.querySelectorAll('.message-dismiss').forEach(button => {
+  button.hidden = false;
+  button.addEventListener('click', () => button.closest('.site-message').remove());
+});
 
-  // ── Confirm delete forms ──────────────────────────────────────────────
-  // Already handled via inline onsubmit; nothing extra needed.
+const guideSwitch = document.querySelector('[data-guide-switch]');
+if (guideSwitch) {
+  const tabs = [...guideSwitch.querySelectorAll('a')];
+  const panels = tabs.map(tab => document.querySelector(tab.hash));
 
-  // ── Active nav link highlighting ──────────────────────────────────────
-  const path = window.location.pathname;
-  document.querySelectorAll('.nav-links a').forEach(link => {
-    if (link.getAttribute('href') && path.startsWith(link.getAttribute('href')) && link.getAttribute('href') !== '/') {
-      link.style.color = 'var(--accent)';
-    }
-  });
-
-  // ── File input label update (upload page) ────────────────────────────
-  const fileInput = document.getElementById('resume_file');
-  const fileName  = document.getElementById('file-name');
-  if (fileInput && fileName) {
-    fileInput.addEventListener('change', () => {
-      if (fileInput.files.length) {
-        fileName.textContent = fileInput.files[0].name;
-      }
+  function showGuide(activeIndex) {
+    tabs.forEach((tab, index) => {
+      const selected = index === activeIndex;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      panels[index].hidden = !selected;
     });
   }
 
-  // ── Role radio UI toggle (register page) ─────────────────────────────
-  // Handled inline in register.html for simplicity.
+  guideSwitch.setAttribute('role', 'tablist');
+  guideSwitch.setAttribute('aria-label', 'Choose a guide');
+  tabs.forEach((tab, index) => {
+    const panel = panels[index];
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', panel.id);
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', tab.id);
+    panel.tabIndex = 0;
 
-});
+    tab.addEventListener('click', event => {
+      event.preventDefault();
+      showGuide(index);
+    });
+    tab.addEventListener('keydown', event => {
+      const navigation = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+        ' ': index,
+      };
+      if (!(event.key in navigation)) return;
+      event.preventDefault();
+      const next = navigation[event.key];
+      showGuide(next);
+      tabs[next].focus();
+    });
+  });
+  showGuide(Math.max(0, tabs.findIndex(tab => tab.hash === location.hash)));
+}

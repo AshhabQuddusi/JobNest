@@ -1,54 +1,43 @@
-{% extends "base.html" %}
-{% block title %}Upload Resume — JobNest{% endblock %}
-
+{% extends "workspace_base.html" %}
+{% block title %}Upload a résumé · JobNest{% endblock %}
 {% block content %}
-<div class="form-page">
-  <div class="form-card">
-    <a href="{{ url_for('seeker.dashboard') }}" class="back-link">← Dashboard</a>
-    <h1>Upload Your Resume</h1>
-    <p class="sub-text">We'll automatically parse your PDF and extract skills to match you with jobs.</p>
-
-    <form method="POST" action="{{ url_for('seeker.upload_resume') }}"
-          enctype="multipart/form-data" class="auth-form">
-
-      <div class="upload-zone" id="upload-zone">
-        <input type="file" name="resume_file" id="resume_file"
-               accept=".pdf" required class="file-input" />
-        <div class="upload-zone-inner">
-          <div class="upload-icon">📄</div>
-          <p class="upload-main">Drop your PDF here, or <label for="resume_file" class="upload-link">browse</label></p>
-          <p class="upload-sub" id="file-name">PDF only · Max 16 MB</p>
-        </div>
+<div class="workspace">
+  <nav class="workspace-crumbs" aria-label="Breadcrumb">
+    {% if return_job %}
+      <a href="{{ url_for('jobs.job_detail', job_id=return_job.id) }}">{{ return_job.title }}</a>
+    {% else %}
+      <a href="{{ url_for('seeker.dashboard') }}">Career log</a>
+    {% endif %}
+    <span aria-hidden="true">/</span><span aria-current="page">Upload a résumé</span>
+  </nav>
+  <header class="workspace-editor-heading">
+    <p class="workspace-kicker">Candidate workspace</p>
+    <h1>Add a résumé.</h1>
+    {% if return_job %}<p>Choose the PDF you’d like to use when applying for {{ return_job.title }}.</p>{% else %}<p>Save a résumé to use when applying to a role.</p>{% endif %}
+  </header>
+  <div class="workspace-editor">
+    <form class="workspace-form" method="post" enctype="multipart/form-data" action="{{ url_for('seeker.upload_resume', job_id=return_job.id if return_job else none) }}" data-upload-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="workspace-drop" data-upload-drop>
+        <input type="file" name="resume_file" id="resume-file" accept=".pdf,application/pdf" required aria-describedby="resume-file-hint">
+        <span class="workspace-filemark" aria-hidden="true">PDF</span>
+        <strong>Choose a PDF<span class="workspace-drop-hint" hidden> or drop it here</span></strong>
+        <span id="resume-file-hint">PDF · up to {{ '%.3g'|format(config.MAX_CONTENT_LENGTH / (1024 * 1024)) }} MB</span>
+        <span class="workspace-upload-status" data-upload-status role="status" hidden></span>
+      </label>
+      <div class="workspace-form-actions">
+        <a class="btn btn-outline" href="{{ url_for('jobs.job_detail', job_id=return_job.id) if return_job else url_for('seeker.dashboard') }}">Cancel</a>
+        <button class="btn btn-primary" type="submit">{{ 'Upload and continue' if return_job else 'Upload résumé' }}</button>
       </div>
-
-      <div class="parsed-features">
-        <div class="parsed-item">✅ Skill extraction</div>
-        <div class="parsed-item">✅ Full text indexing</div>
-        <div class="parsed-item">✅ AI match scoring</div>
-      </div>
-
-      <button type="submit" class="btn btn-primary btn-full" style="margin-top:1.5rem">
-        Upload &amp; Parse Resume
-      </button>
     </form>
+    <aside class="workspace-aside">
+      <div class="workspace-note">
+        <p class="workspace-kicker">Before uploading</p>
+        <h2>Use a text-based PDF.</h2>
+        <p>If you can select and copy a line of text, JobNest can usually read it. Export a fresh PDF from your document editor if you have a scan or a password-protected file.</p>
+        <p>Recruiters can download this PDF when you submit it with an application to one of their roles.</p>
+      </div>
+    </aside>
   </div>
 </div>
-
-<script>
-  // Show selected filename in upload zone
-  document.getElementById('resume_file').addEventListener('change', function () {
-    const label = document.getElementById('file-name');
-    label.textContent = this.files[0] ? this.files[0].name : 'PDF only · Max 16 MB';
-    label.style.color = 'var(--accent)';
-  });
-
-  // Drag and drop visual feedback
-  const zone = document.getElementById('upload-zone');
-  ['dragenter','dragover'].forEach(evt =>
-    zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.add('drag-over'); })
-  );
-  ['dragleave','drop'].forEach(evt =>
-    zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.remove('drag-over'); })
-  );
-</script>
 {% endblock %}

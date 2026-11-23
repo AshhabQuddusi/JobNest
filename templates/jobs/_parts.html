@@ -1,0 +1,28 @@
+{% macro company_mark(company) -%}
+  <span class="field-company-mark" aria-hidden="true">{{ company.split()[:2]|map('first')|join|upper or 'J' }}</span>
+{%- endmacro %}
+
+{% macro preview(job, applied) -%}
+  <p class="field-kicker">Role preview</p>
+  {{ company_mark(job.company) }}
+  <p class="field-preview-company">{{ job.company }}</p>
+  <h2>{{ job.title }}</h2>
+  <dl class="field-preview-facts">
+    <div><dt>Location</dt><dd>{{ job.location }}</dd></div>
+    <div><dt>Job type</dt><dd>{{ job.job_type }}</dd></div>
+    {% if job.salary_range %}<div><dt>Pay range</dt><dd>{{ job.salary_range }}</dd></div>{% endif %}
+  </dl>
+  <p class="field-preview-description">{{ job.description|truncate(240) }}</p>
+  {% if job.evidence_prompt %}<p class="field-applied">Apply with a short response. Résumé optional.</p>{% endif %}
+  {% if job.skills_list() %}
+    <ul class="field-tags" aria-label="Skills">
+      {% for skill in job.skills_list()[:4] %}<li>{{ skill }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}" class="btn btn-primary">Read full description</a>
+  {% if applied %}<p class="field-applied">Application submitted</p>{% endif %}
+{%- endmacro %}
+
+{% macro jobs_url(page) -%}
+  {{ url_for('jobs.list_jobs', q=query or none, location=location or none, job_type=job_type or none, resume_optional=1 if resume_optional else none, page=page) }}
+{%- endmacro %}

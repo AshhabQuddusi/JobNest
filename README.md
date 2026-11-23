@@ -1,236 +1,71 @@
-# JobNest — AI-Powered Recruitment Platform
+# JobNest
 
-JobNest is a full-stack, AI-powered recruitment platform built with Flask and MySQL that intelligently ranks job applicants using TF-IDF and cosine-similarity-based resume-job matching.
+JobNest is a recruiting workspace that lets hiring teams consider work evidence before résumé scores. Job seekers can find openings, apply with a short response or a résumé depending on the role, and track decisions. Recruiters can publish roles and review applications from one dashboard.
 
----
+![JobNest job board with search, a résumé-optional filter, and a software engineering internship preview](docs/screenshots/job-board.webp)
 
-## 🚀 Features
+## The problem
 
-### 👨‍💼 Job Seekers
-- Secure registration and login system
-- Upload PDF resumes
-- Browse and search job listings
-- Apply to jobs with resumes and cover letters
-- View application status and AI match scores
-- Withdraw applications anytime
+Résumé-based screening can miss people whose strongest experience comes from coursework, personal projects, volunteering, or another career. JobNest gives these candidates a way to show how they approach a task that matters for the role. Its shared question and rating criteria draw on structured assessment guidance. [Harvard Business School’s Hidden Workers study](https://www.hbs.edu/managing-the-future-of-work/research/hidden-workers-untapped-talent) · [OPM’s structured assessment guidance](https://www.opm.gov/policy-data-oversight/assessment-and-selection/structured-interviews/)
 
-### 🏢 Recruiters
-- Create and manage job postings
-- View AI-ranked applicants
-- Access uploaded resumes
-- Shortlist or reject candidates
-- Manage recruitment workflow efficiently
+## Skills-first applications
 
-### 🤖 AI Resume Ranking
-- Extracts text from uploaded PDF resumes
-- Uses TF-IDF vectorisation for document analysis
-- Computes cosine similarity between resumes and job descriptions
-- Automatically ranks applicants by relevance score
+1. **Publish a role.** The recruiter writes one job-related question and explains what a strong response shows. Both are public and lock after the first application.
+2. **Submit work evidence.** Applicants answer the same question in up to 1,200 characters. A résumé is optional for these roles.
+3. **Review the evidence.** Responses appear in submission order, with candidate details and résumé scores behind an expandable panel. The recruiter records a rating against the published criteria before shortlisting or rejecting.
 
----
+Written examples are self-reported and can contain identifying details. Recruiters can use the response as a starting point for discussion with the candidate.
 
-## 🛠 Tech Stack
+| Job seeker | Recruiter |
+| --- | --- |
+| ![Application form displaying the work question, review criteria, and résumé-optional submission](docs/screenshots/skills-first-application.webp) | ![Recruiter review showing a work response alongside the published criteria and rating controls](docs/screenshots/recruiter-review.webp) |
 
-- Python 3.11
-- Flask
-- Flask-SQLAlchemy
-- MySQL
-- Scikit-learn
-- pdfplumber
-- HTML5
-- CSS3
-- JavaScript
+## Run locally
 
----
+Use Python 3.11. The demo can run on SQLite.
 
-## 📸 Screenshots
+~~~bash
+python -m venv .venv
+# Activate on Windows PowerShell: .venv\Scripts\Activate.ps1
+# Activate on macOS or Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -c "import secrets; print(secrets.token_hex(32))"
+~~~
 
-| Home Page |
-<img width="1915" height="924" alt="Screenshot 2026-05-08 151110" src="https://github.com/user-attachments/assets/41ac05c3-794d-40c6-9db7-f88eb3b05da5" />
+Copy `.env.example` to `.env`, set `SECRET_KEY` to the generated value, and uncomment `DATABASE_URL=sqlite:///jobnest.db`. Flask creates the database under `instance/` during initialization.
 
+~~~bash
+python -m flask --app app init-db
+python -m flask --app app seed-demo
+python -m flask --app app run
+~~~
 
-| Recruiter Panel |
-<img width="1913" height="917" alt="Screenshot 2026-05-08 151315" src="https://github.com/user-attachments/assets/732ed354-cd19-4f57-a930-57ecf5bc2dc4" />
+The optional seed command prompts for a password and creates fictional jobs, applicants, and résumés. Open [JobNest locally](http://127.0.0.1:5000/).
 
+### Demo both roles
 
+1. Sign in as `seeker@jobnest.example` with the password you entered. On the job board, select **Résumé optional**, open **Software Engineering Intern**, and apply with a short debugging example.
+2. In a second browser session, sign in as `recruiter@jobnest.example` with the same password. Open the internship’s applicant review, rate the response, and save a shortlist decision.
+3. Return to the seeker’s career log to see the status change. The **Backend Engineer** listing demonstrates the résumé-based workflow.
 
-| Login Page |
-<img width="1904" height="914" alt="Screenshot 2026-05-08 151154" src="https://github.com/user-attachments/assets/ebf52d90-ced9-4da5-865e-43c6dbcd969d" />
+### MySQL and existing installations
 
+For MySQL, create the database, set the `DB_*` values in `.env`, and leave `DATABASE_URL` unset. Run `python -m flask --app app init-db` before starting the app. On an existing SQLite or MySQL database, the same command adds the skills-first fields without replacing existing records. Set `HTTPS_ONLY=1` when serving the app through HTTPS.
 
+## Implementation
 
-| Jobs Dashboard |
-<img width="1906" height="922" alt="Screenshot 2026-05-08 151250" src="https://github.com/user-attachments/assets/1d54d934-55ce-41e0-9f9d-7bfdfbaf9e0d" />
+- **Stack** · Flask, Jinja, vanilla JavaScript, SQLAlchemy, SQLite or MySQL, pdfplumber, and scikit-learn.
+- **Résumé matching** · For attached PDFs, JobNest compares extracted text with the job using TF-IDF and cosine similarity. Scores measure text overlap and are independent of the other applicants. Skills listed as unverified may be absent from the extracted text or phrased differently.
+- **Application data** · Each seeker can have one application per job at a time. Résumé downloads are limited to the recruiter who owns the job.
 
+## Tests
 
+~~~bash
+python -m unittest discover -s tests -v
+~~~
 
-| AI Applicant Ranking |
-<img width="1893" height="913" alt="Screenshot 2026-05-08 151238" src="https://github.com/user-attachments/assets/dda985f2-5752-40c1-bf1a-32d7f85a5821" />
+The suite uses SQLite and isolated upload directories. It covers résumé access, PDF validation, job closure, ranking stability, skills-first decisions, and repeatable database upgrades.
 
+## Author
 
----
-
-
-📁 Project Structure
-
-project_root/
-
-├── app.py
-
-├── config.py
-
-├── database.sql
-
-├── requirements.txt
-
-│
-
-├── models/
-
-├── routes/
-
-├── templates/
-
-├── static/
-
-├── utils/
-
-└── uploads/
-
-
-
-⚙️ Installation & Setup
-
-1. Clone Repository
-
-git clone https://github.com/AshhabQuddusi/JobNest.git
-
-cd JobNest
-
-2. Create Virtual Environment
-
-python -m venv venv
-
-Activate virtual environment:
-
-Windows
-
-venv\Scripts\activate
-
-
-
-Linux/macOS
-
-source venv/bin/activate
-
-
-
-3. Install Dependencies
-
-pip install -r requirements.txt
-
-
-
-4. Configure Environment Variables
-
-Create a .env file in the root directory:
-
-SECRET_KEY=your_secret_key
-
-DB_HOST=localhost
-
-DB_PORT=3306
-
-DB_USER=root
-
-DB_PASSWORD=your_mysql_password
-
-DB_NAME=job_portal
-
-
-
-5. Set up MySQL Database
-
-CREATE DATABASE job_portal;
-
-
-
-Import schema: mysql -u root -p job_portal < database.sql
-
-
-
-6. Run Application
-
-python app.py
-
-
-
-Open browser: http://localhost:5000
-
-
-
-🧠 How AI Ranking Works
-
-Recruiters post job descriptions and requirements.
-
-Job seekers upload resumes in PDF format.
-
-Resume text is extracted using pdfplumber
-
-TF-IDF vectorisation converts text into numerical vectors
-
-Cosine similarity calculates resume-job relevance.
-
-Applicants are ranked automatically based on similarity scores.
-
-
-
-🔒 Security Features
-
-Password hashing using Werkzeug
-
-Secure file upload handling
-
-Role-based access control
-
-SQLAlchemy ORM protection against SQL injection
-
-Environment variable configuration support
-
-
-
-🚀 Highlights
-
-AI-powered applicant ranking
-
-Resume parsing with PDF text extraction.
-
-Recruiter and seeker dashboards
-
-Machine learning integration
-
-Flask backend architecture
-
-MySQL relational database design
-
-
-
-📌 Project Status
-
-JobNest is a portfolio and academic project showcasing AI-assisted recruitment using Flask and machine learning.
-
-
-
-👨‍💻 Developer
-
-Ashhab Quddusi
-
-LinkedIn: linkedin.com/in/ashhab-quddusi/
-
-Email: ashhabquddusi4@gmail.com
-
-
-
-📄 License
-
-This project is developed for educational and portfolio purposes.
+Ashhab Quddusi · [LinkedIn](https://www.linkedin.com/in/ashhab-quddusi/)

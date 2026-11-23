@@ -1,33 +1,37 @@
 import os
+
+import click
 from flask import Flask, render_template
+from flask_wtf.csrf import CSRFError
+from sqlalchemy import inspect, text
+
 from config import Config
-from extensions import db, login_manager
+from extensions import csrf, db, login_manager
 
 
-def create_app():
+def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
+    if not app.config['SECRET_KEY']:
+        raise RuntimeError('Set SECRET_KEY in the environment or in .env before starting JobNest.')
 
-    # Ensure upload directory exists
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-
-    # Initialise extensions
     db.init_app(app)
     login_manager.init_app(app)
+    csrf.init_app(app)
 
-    # User loader for Flask-Login
     from models.user import User
+    from routes.auth import auth_bp
+    from routes.jobs import jobs_bp
+    from routes.main import main_bp
+    from routes.recruiter import recruiter_bp
+    from routes.seeker import seeker_bp
 
     @login_manager.user_loader
     def load_user(user_id):
-        return User.query.get(int(user_id))
-
-    # Register blueprints
-    from routes.auth import auth_bp
-    from routes.main import main_bp
-    from routes.jobs import jobs_bp
-    from routes.recruiter import recruiter_bp
-    from routes.seeker import seeker_bp
+        return db.session.get(User, int(user_id))
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -35,108 +39,87 @@ def create_app():
     app.register_blueprint(recruiter_bp)
     app.register_blueprint(seeker_bp)
 
-    # Custom error pages
     @app.errorhandler(403)
-    def forbidden(e):
+    def forbidden(error):
         return render_template('errors/403.html'), 403
 
     @app.errorhandler(404)
-    def not_found(e):
+    def not_found(error):
         return render_template('errors/404.html'), 404
 
     @app.errorhandler(500)
-    def server_error(e):
+    def server_error(error):
         return render_template('errors/500.html'), 500
 
-    # Create tables and demo data
-    with app.app_context():
+    @app.errorhandler(CSRFError)
+    def expired_form(error):
+        return render_template(
+            'errors/request.html',
+            title='Form expired',
+            message='Return to the previous page, refresh it, and try your submission again.',
+        ), 400
+
+    @app.errorhandler(413)
+    def oversized_upload(error):
+        size_mb = app.config['MAX_CONTENT_LENGTH'] / (1024 * 1024)
+        return render_template(
+            'errors/request.html',
+            title='File too large',
+            message=f'Choose a PDF smaller than {size_mb:g} MB and try again.',
+        ), 413
+
+    @app.cli.command('init-db')
+    def init_db():
+        """Create the tables and add missing skills-evidence fields."""
         db.create_all()
+        additions = {
+            'jobs': {
+                'evidence_prompt': 'TEXT',
+                'evidence_criteria': 'TEXT',
+                'evidence_locked': 'BOOLEAN NOT NULL DEFAULT FALSE',
+            },
+            'applications': {
+                'evidence_response': 'TEXT',
+                'evidence_rating': 'VARCHAR(24)',
+            },
+        }
+        with db.engine.begin() as connection:
+            inspector = inspect(connection)
+            for table, fields in additions.items():
+                existing = {column['name'] for column in inspector.get_columns(table)}
+                for name, sql_type in fields.items():
+                    if name not in existing:
+                        connection.execute(text(f'ALTER TABLE {table} ADD COLUMN {name} {sql_type}'))
+            connection.execute(text(
+                'UPDATE jobs SET evidence_locked = TRUE WHERE evidence_locked = FALSE '
+                'AND EXISTS (SELECT 1 FROM applications WHERE applications.job_id = jobs.id)'
+            ))
+        click.echo('JobNest tables are ready.')
 
-        from models.user import User
+    @app.cli.command('seed-demo')
+    @click.option('--password', prompt=True, hide_input=True, confirmation_prompt=True)
+    def seed_demo(password):
+        """Add fictional jobs and set the demo recruiter password."""
+        from utils.demo_data import seed_demo_data
+
+        if len(password) < 8:
+            raise click.ClickException('Use a password with at least 8 characters.')
+        seed_demo_data(password)
+        click.echo('Demo recruiter: recruiter@jobnest.example')
+
+    @app.cli.command('refresh-scores')
+    def refresh_scores():
+        """Recalculate all stored application scores after upgrading."""
         from models.job import Job
+        from utils.ranking import refresh_job_scores
 
-        # Demo recruiter
-        recruiter = User.query.filter_by(email='demo@JobNest.com').first()
-
-        if not recruiter:
-            recruiter = User(
-                full_name='Demo Recruiter',
-                email='demo@JobNest.com',
-                password_hash='demo123',
-                role='recruiter',
-                company_name='TalentAI'
-            )
-
-            db.session.add(recruiter)
-            db.session.commit()
-
-        # Demo jobs
-        if Job.query.count() == 0:
-
-            demo_jobs = [
-
-                Job(
-                    title='Python Developer',
-                    company='Google',
-                    location='Delhi',
-                    job_type='Full-time',
-                    description='Develop Flask APIs and backend systems.',
-                    requirements='Python, Flask, SQL',
-                    salary_range='8-12 LPA',
-                    skills_required='Python, Flask, MySQL',
-                    recruiter_id=recruiter.id,
-                    is_active=True
-                ),
-
-                Job(
-                    title='Frontend Developer',
-                    company='Microsoft',
-                    location='Bangalore',
-                    job_type='Full-time',
-                    description='Build responsive frontend applications.',
-                    requirements='HTML, CSS, JavaScript',
-                    salary_range='6-10 LPA',
-                    skills_required='HTML, CSS, JavaScript',
-                    recruiter_id=recruiter.id,
-                    is_active=True
-                ),
-
-                Job(
-                    title='AI/ML Intern',
-                    company='OpenAI Labs',
-                    location='Remote',
-                    job_type='Internship',
-                    description='Work on NLP and machine learning models.',
-                    requirements='Python, Machine Learning',
-                    salary_range='25k/month',
-                    skills_required='Python, NLP, scikit-learn',
-                    recruiter_id=recruiter.id,
-                    is_active=True
-                ),
-
-                Job(
-                    title='Data Analyst',
-                    company='Amazon',
-                    location='Hyderabad',
-                    job_type='Full-time',
-                    description='Analyze business and customer data.',
-                    requirements='SQL, Excel, Python',
-                    salary_range='7-11 LPA',
-                    skills_required='SQL, Python, Power BI',
-                    recruiter_id=recruiter.id,
-                    is_active=True
-                )
-            ]
-
-            db.session.add_all(demo_jobs)
-            db.session.commit()
-
-            print('Demo jobs added successfully!')
+        for job in db.session.scalars(db.select(Job)):
+            refresh_job_scores(job)
+        db.session.commit()
+        click.echo('Application scores refreshed.')
 
     return app
 
 
-app = create_app()
-
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    create_app().run(port=5000)

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | JobNest{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">{% endblock %}
+{% block content %}
+{% set heading = title %}
+{% set explanation = message %}
+{% include 'errors/_message.html' %}
+{% endblock %}

@@ -1,106 +1,167 @@
-{% extends "base.html" %}
-{% block title %}Applicants — {{ job.title }} — JobNest{% endblock %}
+{% extends "workspace_base.html" %}
+{% set structured_review = job.evidence_prompt %}
+{% set ratings = [('limited', 'Limited evidence'), ('partial', 'Partly meets criteria'), ('clear', 'Clearly meets criteria')] %}
 
+{% macro candidate_materials(application, info, show_identity) %}
+  <div class="workspace-dossier-context">
+    <div>
+      {% if show_identity %}<p><strong>{{ application.applicant.full_name }}</strong></p>{% endif %}
+      <a href="mailto:{{ application.applicant.email }}">{{ application.applicant.email }}</a>
+    </div>
+    {% if application.resume_id %}<a class="btn btn-outline" href="{{ url_for('recruiter.download_resume', resume_id=application.resume_id) }}">Download résumé</a>{% else %}<span>Résumé unavailable</span>{% endif %}
+  </div>
+  {% if application.resume_id %}
+    {% if show_identity and info.score is not none %}
+      <p class="workspace-dossier-similarity"><strong>{{ '%.1f%%'|format(info.score * 100) }}</strong> résumé text similarity</p>
+    {% endif %}
+    <div class="workspace-evidence">
+      <div>
+        <h3>Required skills found</h3>
+        {% if info.matched_skills %}
+          <div class="workspace-tags">{% for skill in info.matched_skills %}<span>{{ skill }}</span>{% endfor %}</div>
+        {% else %}
+          <p>No listed skills found in the extracted text.</p>
+        {% endif %}
+      </div>
+      <div>
+        <h3>Required skills to verify</h3>
+        {% if info.unverified_skills %}
+          <div class="workspace-tags workspace-tags--outline">{% for skill in info.unverified_skills %}<span>{{ skill }}</span>{% endfor %}</div>
+        {% else %}
+          <p>No additional listed skills to verify.</p>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+  {% if application.cover_letter %}
+    <div class="workspace-cover"><h3>Cover letter</h3><p>{{ application.cover_letter }}</p></div>
+  {% endif %}
+{% endmacro %}
+
+{% block title %}Applicants for {{ job.title }} · JobNest{% endblock %}
 {% block content %}
-<div class="page-header">
-  <div>
-    <a href="{{ url_for('recruiter.dashboard') }}" class="back-link">← Dashboard</a>
-    <h1>Applicants: {{ job.title }}</h1>
-    <p>{{ job.company }} · {{ applications|length }} application{{ 's' if applications|length != 1 }}</p>
-  </div>
-</div>
+<div class="workspace">
+  <nav class="workspace-crumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('recruiter.dashboard') }}">Hiring desk</a><span aria-hidden="true">/</span><span aria-current="page">Applicant review</span>
+  </nav>
+  <header class="workspace-mast workspace-mast--split workspace-mast--compact">
+    <div>
+      <p class="workspace-kicker">{{ job.company }} · {{ job.location }}</p>
+      <h1>{{ job.title }}<span>.</span></h1>
+      <p>{{ job.job_type }} · {{ 'Accepting applications' if job.is_active else 'Closed to applications' }}</p>
+    </div>
+    <dl class="workspace-metrics">
+      <div><dt>Applicants</dt><dd>{{ applications|length }}</dd></div>
+      <div><dt>Shortlisted</dt><dd>{{ applications|selectattr('status', 'eq', 'shortlisted')|list|length }}</dd></div>
+    </dl>
+  </header>
 
-<!-- AI Ranking explanation -->
-<div class="info-banner">
-  <span class="info-icon">🤖</span>
-  <div>
-    <strong>AI-Powered Ranking Active</strong>
-    <p>Candidates are ranked by TF-IDF cosine similarity between their resume and this job's description. Higher score = better match.</p>
-  </div>
-</div>
-
-{% if applications %}
-  <div class="section-card">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Candidate</th>
-          <th>Email</th>
-          <th>AI Match Score</th>
-          <th>Match Bar</th>
-          <th>Status</th>
-          <th>Applied</th>
-          <th>Resume</th>
-          <th>Update Status</th>
-        </tr>
-      </thead>
-      <tbody>
+  <section class="workspace-area" data-workspace-filter>
+    <div class="workspace-section-heading">
+      <div>
+        <p class="workspace-kicker">Hiring desk</p>
+        <h2>Applicant review</h2>
+      </div>
+      {% if applications %}<p class="workspace-results" data-results role="status">{{ applications|length }} {{ 'applicant' if applications|length == 1 else 'applicants' }}</p>{% endif %}
+    </div>
+    {% if structured_review %}
+      <p class="workspace-help">Applications are shown in submission order. Read each response against the published criteria before opening the candidate’s details.</p>
+      <div class="workspace-answer workspace-answer--overview">
+        <p><strong>Question for all applicants</strong><br>{{ job.evidence_prompt }}</p>
+        <p><strong>What a strong response shows</strong><br>{{ job.evidence_criteria }}</p>
+      </div>
+    {% else %}
+      <p class="workspace-help">Text similarity measures overlap with the posting. Open an application to see the skills found and review the candidate’s own materials.</p>
+    {% endif %}
+    {% if applications %}
+      <div class="workspace-controls" data-filter-controls hidden>
+        <div class="workspace-filters" role="group" aria-label="Filter applicants by status">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="pending" aria-pressed="false">Pending</button>
+          <button type="button" data-filter="reviewed" aria-pressed="false">Reviewed</button>
+          <button type="button" data-filter="shortlisted" aria-pressed="false">Shortlisted</button>
+          <button type="button" data-filter="rejected" aria-pressed="false">Rejected</button>
+        </div>
+        {% if not structured_review %}
+          <div class="workspace-input-group">
+            <input type="search" placeholder="Find a candidate" aria-label="Find a candidate" data-search>
+            <select aria-label="Sort applicants" data-sort>
+              <option value="rank">Similarity</option>
+              <option value="recent">Most recent</option>
+            </select>
+          </div>
+        {% endif %}
+      </div>
+      <div class="workspace-stack" data-filter-list data-singular="applicant" data-plural="applicants">
         {% for app in applications %}
-          {% set info = score_map.get(app.id, {'score': 0.0, 'rank': '-'}) %}
-          <tr class="{{ 'top-match' if info.score >= 0.6 }}">
-            <td><strong>#{{ info.rank }}</strong></td>
-            <td>{{ app.applicant.full_name }}</td>
-            <td>{{ app.applicant.email }}</td>
-            <td>
-              <span class="score-badge
-                {{ 'score-high' if info.score >= 0.6 else ('score-mid' if info.score >= 0.3 else 'score-low') }}">
-                {{ '%.1f'|format(info.score * 100) }}%
+          {% set info = score_map[app.id] %}
+          {% set candidate_label = 'Candidate ' ~ loop.index if structured_review else app.applicant.full_name %}
+          <details class="workspace-dossier{% if structured_review %} workspace-dossier--structured{% endif %}" id="application-{{ app.id }}" data-filter-item data-status="{{ app.status }}"{% if not structured_review %} data-search-value="{{ app.applicant.full_name }} {{ app.applicant.email }}" data-rank="{{ loop.index }}" data-recent="{{ app.applied_at.isoformat() }}"{% endif %}>
+            <summary>
+              {% if not structured_review %}<span class="workspace-monogram" aria-hidden="true">{{ app.applicant.full_name[:2]|upper }}</span>{% endif %}
+              <span class="workspace-row-copy workspace-dossier-name">
+                <strong>{{ candidate_label }}</strong>
+                <span>Applied {{ app.applied_at.strftime('%d %b %Y') }}</span>
               </span>
-            </td>
-            <td>
-              <div class="mini-bar">
-                <div class="mini-bar-fill
-                  {{ 'fill-high' if info.score >= 0.6 else ('fill-mid' if info.score >= 0.3 else 'fill-low') }}"
-                  style="width: {{ '%.1f'|format(info.score * 100) }}%"></div>
-              </div>
-            </td>
-            <td>
-              <span class="badge badge-status-{{ app.status }}">{{ app.status.capitalize() }}</span>
-            </td>
-            <td>{{ app.applied_at.strftime('%d %b %Y') }}</td>
-            <td>
-              {% if app.resume_id %}
-                <a href="{{ url_for('recruiter.download_resume', resume_id=app.resume_id) }}"
-                   class="btn btn-sm btn-outline">Download</a>
+              <span class="workspace-pill workspace-pill--{{ app.status }}">{{ app.status|capitalize }}</span>
+              {% if structured_review %}
+                <span class="workspace-dossier-score">{% if app.evidence_response %}{{ dict(ratings).get(app.evidence_rating, 'Needs rating') }}{% else %}No response{% endif %}</span>
               {% else %}
-                <span class="text-muted">—</span>
+                <span class="workspace-dossier-score">{{ '%.1f%%'|format(info.score * 100) if info.score is not none else 'Unscored' }}{% if info.score is not none %}<small>text similarity</small>{% endif %}</span>
               {% endif %}
-            </td>
-            <td>
-              <form method="POST" action="{{ url_for('recruiter.update_status', app_id=app.id) }}" style="display:flex;gap:4px;">
-                <select name="status" class="select-sm">
-                  {% for s in ['pending','reviewed','shortlisted','rejected'] %}
-                    <option value="{{ s }}" {{ 'selected' if app.status == s }}>{{ s.capitalize() }}</option>
-                  {% endfor %}
-                </select>
-                <button type="submit" class="btn btn-sm btn-primary">Set</button>
+              <span class="workspace-dossier-expand" aria-hidden="true"></span>
+            </summary>
+            <div class="workspace-dossier-body">
+              {% if structured_review %}
+                <div class="workspace-answer">
+                  <h3>Work response</h3>
+                  <p>{{ app.evidence_response or 'No response was submitted with this application.' }}</p>
+                </div>
+              {% else %}
+                {{ candidate_materials(app, info, false) }}
+              {% endif %}
+              <form class="workspace-input-group workspace-status-form{% if app.evidence_response %} workspace-status-form--evidence{% endif %}" method="post" action="{{ url_for('recruiter.update_status', app_id=app.id) }}"{% if app.evidence_response %} data-evidence-review{% endif %}>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if app.evidence_response %}
+                  <p class="workspace-review-hint" id="rating-hint-{{ app.id }}"><strong>Criteria</strong> · {{ job.evidence_criteria }}<br>Record a rating before shortlisting or rejecting.</p>
+                  <div class="workspace-decision-field">
+                    <label for="rating-{{ app.id }}">Work evidence rating<span class="workspace-sr"> for {{ candidate_label }}</span></label>
+                    <select id="rating-{{ app.id }}" name="evidence_rating" aria-describedby="rating-hint-{{ app.id }}">
+                      <option value="">Choose a rating</option>
+                      {% for value, label in ratings %}
+                        <option value="{{ value }}"{% if app.evidence_rating == value %} selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                {% endif %}
+                <div class="workspace-decision-field">
+                  <label for="status-{{ app.id }}">Decision<span class="workspace-sr"> for {{ candidate_label }}</span></label>
+                  <select id="status-{{ app.id }}" name="status">
+                    {% for status in ('pending', 'reviewed', 'shortlisted', 'rejected') %}
+                      <option value="{{ status }}"{% if app.status == status %} selected{% endif %}>{{ status|capitalize }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save decision</button>
               </form>
-            </td>
-          </tr>
+              {% if structured_review %}
+                <details class="workspace-dossier-identity">
+                  <summary>Candidate details and attachments</summary>
+                  {{ candidate_materials(app, info, true) }}
+                </details>
+              {% endif %}
+            </div>
+          </details>
         {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Cover Letters accordion -->
-  <div class="section-card" style="margin-top:2rem">
-    <h2>Cover Letters</h2>
-    {% for app in applications %}
-      {% if app.cover_letter %}
-        <details class="cover-letter-item">
-          <summary>{{ app.applicant.full_name }} — {{ app.applied_at.strftime('%d %b %Y') }}</summary>
-          <div class="cover-letter-body">{{ app.cover_letter }}</div>
-        </details>
-      {% endif %}
-    {% endfor %}
-  </div>
-
-{% else %}
-  <div class="empty-state">
-    <div class="empty-icon">📭</div>
-    <h3>No applications yet</h3>
-    <p>Share your job posting to attract candidates.</p>
-  </div>
-{% endif %}
+      </div>
+      <p class="workspace-empty" data-filter-empty hidden>No candidates match these filters.</p>
+    {% else %}
+      <div class="workspace-empty">
+        <h3>No applications yet.</h3>
+        <p>Applications will appear here when candidates apply.</p>
+        {% if job.is_active %}<a class="btn btn-outline" href="{{ url_for('jobs.job_detail', job_id=job.id) }}">View public posting</a>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+</div>
 {% endblock %}

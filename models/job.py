@@ -1,5 +1,10 @@
-from extensions import db
 from datetime import datetime
+from hashlib import sha256
+from json import dumps
+
+from sqlalchemy import false
+
+from extensions import db
 
 
 class Job(db.Model):
@@ -14,6 +19,9 @@ class Job(db.Model):
     requirements = db.Column(db.Text, nullable=False)
     salary_range = db.Column(db.String(100), nullable=True)
     skills_required = db.Column(db.Text, nullable=True)  # comma-separated
+    evidence_prompt = db.Column(db.Text, nullable=True)
+    evidence_criteria = db.Column(db.Text, nullable=True)
+    evidence_locked = db.Column(db.Boolean, nullable=False, default=False, server_default=false())
 
     # Foreign key linking to recruiter user
     recruiter_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
@@ -29,6 +37,13 @@ class Job(db.Model):
         if self.skills_required:
             return [s.strip() for s in self.skills_required.split(',') if s.strip()]
         return []
+
+    @property
+    def evidence_revision(self):
+        if not self.evidence_prompt:
+            return ''
+        text = dumps([self.evidence_prompt, self.evidence_criteria], ensure_ascii=False)
+        return sha256(text.encode('utf-8')).hexdigest()
 
     def __repr__(self):
         return f'<Job {self.title} at {self.company}>'

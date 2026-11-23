@@ -4,9 +4,11 @@ Extracts raw text from PDF files using pdfplumber,
 then identifies skills from a curated keyword list.
 """
 
-import pdfplumber
 import re
-import os
+from pathlib import Path
+
+import pdfplumber
+from pdfminer.pdfdocument import PDFPasswordIncorrect
 
 # -----------------------------------------------------------------
 # Comprehensive skill keyword dictionary used for extraction
@@ -35,21 +37,21 @@ SKILL_KEYWORDS = [
 ]
 
 
-def extract_text_from_pdf(filepath: str) -> str:
+def extract_text_from_pdf(filepath: Path) -> str:
     """
     Open a PDF and concatenate text from every page.
-    Returns empty string if extraction fails.
+    Raises a validation error for a PDF without usable text.
     """
-    text = ""
     try:
         with pdfplumber.open(filepath) as pdf:
-            for page in pdf.pages:
-                page_text = page.extract_text()
-                if page_text:
-                    text += page_text + "\n"
-    except Exception as e:
-        print(f"[resume_parser] Error reading PDF {filepath}: {e}")
-    return text.strip()
+            text = '\n'.join(page.extract_text() or '' for page in pdf.pages).strip()
+    except PDFPasswordIncorrect as error:
+        raise ValueError('This PDF is password-protected. Upload an unlocked copy.') from error
+    except Exception as error:
+        raise ValueError('This file could not be read as a PDF. Re-export it and try again.') from error
+    if not text:
+        raise ValueError('No selectable text was found. Upload a text-based PDF instead of a scan.')
+    return text
 
 
 def extract_skills(text: str) -> list:
@@ -60,19 +62,15 @@ def extract_skills(text: str) -> list:
     if not text:
         return []
 
-    text_lower = text.lower()
-    found = []
-
-    for skill in SKILL_KEYWORDS:
-        # Use word-boundary matching to avoid partial matches
-        pattern = r'\b' + re.escape(skill) + r'\b'
-        if re.search(pattern, text_lower):
-            found.append(skill)
-
-    return list(dict.fromkeys(found))  # preserve order, deduplicate
+    return [skill for skill in SKILL_KEYWORDS if skill_in_text(skill, text)]
 
 
-def parse_resume(filepath: str) -> dict:
+def skill_in_text(skill: str, text: str) -> bool:
+    pattern = r'(?<![\w+#])' + r'\s+'.join(re.escape(word) for word in skill.split()) + r'(?![\w+#])'
+    return bool(re.search(pattern, text, flags=re.IGNORECASE))
+
+
+def parse_resume(filepath: Path) -> dict:
     """
     Main entry point.
     Returns dict with 'text' (full extracted text) and 'skills' (list).

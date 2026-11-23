@@ -1,50 +1,82 @@
-{% extends "base.html" %}
-{% block title %}Apply — {{ job.title }} — JobNest{% endblock %}
-
+{% extends "workspace_base.html" %}
+{% block title %}Apply for {{ job.title }} · JobNest{% endblock %}
 {% block content %}
-<div class="form-page">
-  <div class="form-card">
-    <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}" class="back-link">← Job Details</a>
-    <h1>Apply for: {{ job.title }}</h1>
-    <p class="sub-text">{{ job.company }} · {{ job.location }}</p>
-
-    <form method="POST" action="{{ url_for('seeker.apply', job_id=job.id) }}" class="auth-form">
-
-      <div class="form-group">
-        <label>Select Resume *</label>
-        {% for resume in resumes %}
-          <label class="resume-radio">
-            <input type="radio" name="resume_id" value="{{ resume.id }}"
-                   {{ 'checked' if loop.first }} required />
-            <div class="resume-radio-box">
-              <span>📄 {{ resume.original_name }}</span>
-              <span class="resume-date">Uploaded {{ resume.uploaded_at.strftime('%d %b %Y') }}</span>
-              {% if resume.skills_list() %}
-                <div class="skill-tags" style="margin-top:4px">
-                  {% for sk in resume.skills_list()[:6] %}
-                    <span class="tag tag-sm">{{ sk }}</span>
-                  {% endfor %}
-                </div>
-              {% endif %}
-            </div>
-          </label>
-        {% endfor %}
-        <p style="margin-top:0.5rem;font-size:0.85rem">
-          <a href="{{ url_for('seeker.upload_resume') }}">+ Upload another resume</a>
-        </p>
-      </div>
-
-      <div class="form-group">
-        <label>Cover Letter <small>(optional)</small></label>
-        <textarea name="cover_letter" rows="6"
-                  placeholder="Introduce yourself and explain why you're a great fit…"></textarea>
-      </div>
-
-      <div class="form-actions">
-        <a href="{{ url_for('jobs.job_detail', job_id=job.id) }}" class="btn btn-ghost">Cancel</a>
-        <button type="submit" class="btn btn-primary">Submit Application</button>
+<div class="workspace">
+  <nav class="workspace-crumbs" aria-label="Breadcrumb">
+    <a href="{{ url_for('jobs.list_jobs') }}">Explore jobs</a><span aria-hidden="true">/</span><a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.title }}</a><span aria-hidden="true">/</span><span aria-current="page">Apply</span>
+  </nav>
+  <header class="workspace-editor-heading">
+    <p class="workspace-kicker">Application</p>
+    <h1>Apply for {{ job.title }}.</h1>
+    <p>{{ job.company }} · {{ job.location }} · {{ job.job_type }}</p>
+  </header>
+  <div class="workspace-editor">
+    <form method="post" action="{{ url_for('seeker.apply', job_id=job.id) }}" class="workspace-form" data-application-draft>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if job.evidence_prompt %}
+        <input type="hidden" name="evidence_revision" value="{{ job.evidence_revision }}">
+        <fieldset class="workspace-fieldset">
+          <legend>Work evidence</legend>
+          <div class="workspace-answer">
+            <p>{{ job.evidence_prompt }}</p>
+            <p><strong>What a strong response shows</strong><br>{{ job.evidence_criteria }}</p>
+          </div>
+          <div class="workspace-fields workspace-fields--single">
+            <label>Your response
+              <textarea name="evidence_response" id="evidence-response" rows="6" maxlength="1200" aria-describedby="evidence-response-help" required>{{ request.form.get('evidence_response', '') }}</textarea>
+            </label>
+          </div>
+          <p class="workspace-field-help" id="evidence-response-help">Use up to 1,200 characters. A class project, volunteer experience, or personal project can be a good example if it answers the question. Leave out names and confidential details.</p>
+          <output class="workspace-character-count" for="evidence-response" aria-live="off" data-evidence-count hidden></output>
+        </fieldset>
+      {% endif %}
+      <fieldset class="workspace-fieldset">
+        {% if job.evidence_prompt %}<legend>Résumé <span>Optional</span></legend>{% else %}<legend>Choose a résumé</legend>{% endif %}
+        <div class="workspace-stack">
+          {% set selected_resume = request.form.get('resume_id', '')|int(default=none) %}
+          {% if job.evidence_prompt %}
+            <label class="workspace-radio">
+              <input type="radio" name="resume_id" value="" data-resume-label="No résumé attached"{% if selected_resume is none %} checked{% endif %}>
+              <span class="workspace-row-copy"><strong>Apply without a résumé</strong></span>
+            </label>
+          {% endif %}
+          {% for resume in resumes %}
+            <label class="workspace-radio">
+              <input type="radio" name="resume_id" value="{{ resume.id }}" data-resume-label="{{ resume.original_name }}"{% if selected_resume == resume.id or not job.evidence_prompt and selected_resume is none and loop.first %} checked{% endif %}{% if not job.evidence_prompt %} required{% endif %}>
+              <span class="workspace-monogram" aria-hidden="true">PDF</span>
+              <span class="workspace-row-copy"><strong>{{ resume.original_name }}</strong><span>Added {{ resume.uploaded_at.strftime('%d %b %Y') }}</span></span>
+            </label>
+          {% endfor %}
+        </div>
+        <p><a class="workspace-text-link" href="{{ url_for('seeker.upload_resume', job_id=job.id) }}">{{ 'Upload a different résumé' if resumes else 'Upload a résumé' }}</a></p>
+      </fieldset>
+      <fieldset class="workspace-fieldset">
+        <legend>Cover letter <span>Optional</span></legend>
+        <div class="workspace-fields workspace-fields--single">
+          <label class="workspace-sr" for="cover-letter">Cover letter</label>
+          <textarea name="cover_letter" id="cover-letter" rows="6" maxlength="10000" placeholder="Tell the recruiter what interests you about this role.">{{ request.form.get('cover_letter', '') }}</textarea>
+        </div>
+      </fieldset>
+      <div class="workspace-form-actions">
+        <a class="btn btn-outline" href="{{ url_for('jobs.job_detail', job_id=job.id) }}">Cancel</a>
+        <button type="submit" class="btn btn-primary">Submit application</button>
       </div>
     </form>
+    <aside class="workspace-aside">
+      <div class="workspace-note">
+        <p class="workspace-kicker">Application summary</p>
+        <h2>{{ job.title }}</h2>
+        <p>{{ job.company }} · {{ job.location }}</p>
+        {% if job.salary_range %}<p>{{ job.salary_range }}</p>{% endif %}
+        <dl class="workspace-checklist" data-application-summary hidden>
+          {% if job.evidence_prompt %}<div><dt>Work evidence</dt><dd data-evidence-status></dd></div>{% endif %}
+          <div><dt>Résumé</dt><dd data-selected-resume></dd></div>
+          <div><dt>Cover letter</dt><dd data-cover-status></dd></div>
+        </dl>
+        {% if job.evidence_prompt %}<p>The recruiter reviews your response first using the published criteria.</p>{% endif %}
+        <p>After submitting, follow your application in your career log.</p>
+      </div>
+    </aside>
   </div>
 </div>
 {% endblock %}

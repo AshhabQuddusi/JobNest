@@ -1,6 +1,5 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
-from flask_login import login_required, current_user
-from extensions import db
+from flask import Blueprint, render_template, request
+from flask_login import current_user
 from models.job import Job
 from models.application import Application
 
@@ -13,6 +12,7 @@ def list_jobs():
     query = request.args.get('q', '').strip()
     location = request.args.get('location', '').strip()
     job_type = request.args.get('job_type', '').strip()
+    resume_optional = request.args.get('resume_optional') == '1'
 
     jobs_query = Job.query.filter_by(is_active=True)
 
@@ -29,21 +29,30 @@ def list_jobs():
     if job_type:
         jobs_query = jobs_query.filter(Job.job_type == job_type)
 
-    jobs = jobs_query.order_by(Job.created_at.desc()).all()
+    if resume_optional:
+        jobs_query = jobs_query.filter(Job.evidence_prompt.is_not(None), Job.evidence_prompt != '')
+
+    pagination = jobs_query.order_by(Job.created_at.desc(), Job.id.desc()).paginate(per_page=12)
+    jobs = pagination.items
 
     # Collect which jobs the seeker has already applied to
     applied_job_ids = set()
-    if current_user.is_authenticated and current_user.role == 'seeker':
-        apps = Application.query.filter_by(user_id=current_user.id).all()
+    if jobs and current_user.is_authenticated and current_user.role == 'seeker':
+        apps = Application.query.filter(
+            Application.user_id == current_user.id,
+            Application.job_id.in_([job.id for job in jobs]),
+        ).all()
         applied_job_ids = {a.job_id for a in apps}
 
     return render_template(
         'jobs/list.html',
         jobs=jobs,
+        pagination=pagination,
         applied_job_ids=applied_job_ids,
         query=query,
         location=location,
         job_type=job_type,
+        resume_optional=resume_optional,
     )
 
 

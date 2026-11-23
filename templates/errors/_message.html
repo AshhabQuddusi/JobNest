@@ -1,0 +1,9 @@
+<section class="shell field-error">
+  {% if error_code %}<p class="field-kicker">Error {{ error_code }}</p>{% endif %}
+  <h1>{{ heading }}</h1>
+  <p>{{ explanation }}</p>
+  <div class="field-error-actions">
+    <a href="{{ url_for('main.index') }}" class="btn btn-primary">Back to home</a>
+    <a href="{{ url_for('jobs.list_jobs') }}" class="btn btn-outline">Browse jobs</a>
+  </div>
+</section>
